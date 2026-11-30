@@ -6,10 +6,11 @@ export default defineBackground(() => {
     const message = {type: "setBurnMode", active};
     const response = await browser.tabs.sendMessage(tabId, message).catch(() => undefined);
     if (response?.active !== active){
+      const contentScriptFile = "/content-scripts/content.js";
       if (browser.runtime.getManifest().manifest_version === 3){
-        await browser.scripting.executeScript({target: {tabId}, files: ["/content-scripts/content.js"]});
+        await browser.scripting.executeScript({target: {tabId}, files: [contentScriptFile]});
       }else{
-        await browser.tabs.executeScript(tabId, {file: "content-scripts/content.js"});
+        await browser.tabs.executeScript(tabId, {file: contentScriptFile});
       }
       const injectedResponse = await browser.tabs.sendMessage(tabId, message);
       if (injectedResponse?.active !== active){

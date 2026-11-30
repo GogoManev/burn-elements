@@ -1,8 +1,8 @@
 {
-  "name": "Burn Elements",
+  "name": "burn-elements",
   "version": "0.1.0",
   "private": true,
-  "description": "manifest.json description",
+  "description": "Hide unwanted web page elements with a burn animation.",
   "type": "module",
   "scripts": {
     "dev": "wxt",

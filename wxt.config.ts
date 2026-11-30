@@ -2,10 +2,14 @@ import {defineConfig} from 'wxt';
 
 export default defineConfig({
   modules: ['@wxt-dev/module-react'],
-  manifest: ({manifestVersion}) => ({
+  manifest: ({browser, manifestVersion}) => ({
+    name: 'Burn Elements',
     permissions: ['storage', 'activeTab', ...(manifestVersion === 3 ? ['scripting'] : [])],
-    action: {default_title: 'Select an element to remove'},
-    name: "Burn Elements",
-    description: "Extension for removing web elements off a page",
+    browser_specific_settings: browser === 'firefox' ? {
+      gecko: {
+        id: '{ea716772-6cba-4d58-b996-a0e60d34ab12}',
+        data_collection_permissions: {required: ['none']},
+      },
+    } : undefined,
   }),
 });
