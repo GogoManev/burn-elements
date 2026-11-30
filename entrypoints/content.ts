@@ -8,9 +8,34 @@ export default defineContentScript({
     const hideStyle = document.createElement("style");
     const cursorStyle = document.createElement("style");
     const box = document.createElement("div");
-    
+    const hint = document.createElement("div");
     box.setAttribute("data-burn-ui", "");
-    document.documentElement.append(hideStyle, box);
+    hint.setAttribute("data-burn-ui", "");
+    hint.textContent = "Select an element to remove. Click the extension icon to exit.";
+    Object.assign(box.style, {
+      position: "fixed",
+      zIndex: "2147483647",
+      pointerEvents: "none",
+      display: "none",
+      boxSizing: "border-box",
+      outline: "2px solid #ff6a00",
+      background: "rgba(255,106,0,.12)",
+    });
+    Object.assign(hint.style, {
+      position: "fixed",
+      zIndex: "2147483647",
+      top: "12px",
+      right: "12px",
+      padding: "10px 14px",
+      background: "#222",
+      color: "#fff",
+      font: "14px sans-serif",
+      borderRadius: "6px",
+      pointerEvents: "none",
+      display: "none",
+    });
+    cursorStyle.textContent = "*{cursor:crosshair!important}";
+    document.documentElement.append(hideStyle, box, hint);
 
     function applyHidden(){
       hideStyle.textContent = selectors.map((selector) => `${selector}{display:none!important}`).join("\n");
@@ -93,17 +118,19 @@ export default defineContentScript({
     }, true);
     window.addEventListener("scroll", placeBox, true);
     window.addEventListener("resize", placeBox);
-    browser.runtime.onMessage.addListener((message) => {
+    browser.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       if (message?.type === "toggle"){
         active = !active;
         if (active){
           document.documentElement.appendChild(cursorStyle);
+          hint.style.display = "block";
         }else{
           cursorStyle.remove();
+          hint.style.display = "none";
           hovered = null;
           placeBox();
         }
-        return Promise.resolve({active});
+        sendResponse({active});
       }
     });
   },
