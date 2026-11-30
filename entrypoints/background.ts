@@ -18,7 +18,7 @@ export default defineBackground(() => {
         }
         response = await browser.tabs.sendMessage(tab.id, {type: "toggle"});
       }
-      await action.setBadgeBackgroundColor({tabId: tab.id, color: "#ff6a00"});
+      await action.setBadgeBackgroundColor({tabId: tab.id, color: "#00ff2f"});
       await action.setBadgeText({tabId: tab.id, text: response?.active ? "ON" : ""});
     }catch{
       await action.setBadgeBackgroundColor({tabId: tab.id, color: "#b3261e"});

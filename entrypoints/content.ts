@@ -1,6 +1,6 @@
 export default defineContentScript({
   matches: ["<all_urls>"],
-  main(){
+  main() {
     const storageKey = location.hostname;
     let selectors: string[] = [];
     let active = false;
@@ -9,9 +9,13 @@ export default defineContentScript({
     const cursorStyle = document.createElement("style");
     const box = document.createElement("div");
     const hint = document.createElement("div");
+    const burning = new WeakSet<HTMLElement>();
+    const duration = 800;
+
     box.setAttribute("data-burn-ui", "");
     hint.setAttribute("data-burn-ui", "");
-    hint.textContent = "Select an element to remove. Click the extension icon to exit.";
+    hint.textContent = "Select an element to burn.";
+
     Object.assign(box.style, {
       position: "fixed",
       zIndex: "2147483647",
@@ -21,6 +25,7 @@ export default defineContentScript({
       outline: "2px solid #ff6a00",
       background: "rgba(255,106,0,.12)",
     });
+
     Object.assign(hint.style, {
       position: "fixed",
       zIndex: "2147483647",
@@ -34,10 +39,11 @@ export default defineContentScript({
       pointerEvents: "none",
       display: "none",
     });
+    
     cursorStyle.textContent = "*{cursor:crosshair!important}";
     document.documentElement.append(hideStyle, box, hint);
 
-    function applyHidden(){
+    function applyHidden() {
       hideStyle.textContent = selectors.map((selector) => `${selector}{display:none!important}`).join("\n");
     }
 
@@ -45,14 +51,14 @@ export default defineContentScript({
       const saved = result[storageKey];
       selectors = Array.isArray(saved) ? saved.filter((item): item is string => typeof item === "string") : [];
       applyHidden();
-    }).catch(() => {});
+    }).catch(() => { });
 
-    function isValid(target: EventTarget | null): target is HTMLElement{
+    function isValid(target: EventTarget | null): target is HTMLElement {
       return target instanceof HTMLElement && target !== document.documentElement && target !== document.body && !target.closest("[data-burn-ui]");
     }
 
     function placeBox(){
-      if (!active || !hovered || !hovered.isConnected){
+      if (!active || !hovered || !hovered.isConnected || burning.has(hovered)){
         box.style.display = "none";
         return;
       }
@@ -66,22 +72,22 @@ export default defineContentScript({
       });
     }
 
-    function selectorFor(element: HTMLElement): string{
+    function selectorFor(element: HTMLElement): string {
       let current: HTMLElement | null = element;
       const parts: string[] = [];
-      while (current && current !== document.documentElement){
-        if (current.id){
+      while (current && current !== document.documentElement) {
+        if (current.id) {
           const id = `#${CSS.escape(current.id)}`;
-          if (document.querySelectorAll(id).length === 1){
+          if (document.querySelectorAll(id).length === 1) {
             parts.unshift(id);
             break;
           }
         }
         let part = current.tagName.toLowerCase();
         const parent: HTMLElement | null = current.parentElement;
-        if (parent){
+        if (parent) {
           const siblings = Array.from(parent.children).filter((child) => child.tagName === current!.tagName);
-          if (siblings.length > 1){
+          if (siblings.length > 1) {
             part += `:nth-of-type(${siblings.indexOf(current) + 1})`;
           }
         }
@@ -91,46 +97,140 @@ export default defineContentScript({
       return parts.join(" > ");
     }
 
-    async function removeElement(element: HTMLElement){
-      const selector = selectorFor(element);
-      await storageReady;
-      if (!selectors.includes(selector)){
-        selectors.push(selector);
-        applyHidden();
-        await browser.storage.local.set({[storageKey]: selectors});
+    async function burn(element: HTMLElement){
+      if (burning.has(element)){
+        return;
       }
-      hovered = null;
+      burning.add(element);
       placeBox();
+      await storageReady;
+      const selector = selectorFor(element);
+      const rect = element.getBoundingClientRect();
+      const elementStyle = getComputedStyle(element);
+      const left = Math.max(0, rect.left);
+      const top = Math.max(0, rect.top);
+      const width = Math.max(0, Math.min(rect.right, window.innerWidth) - left);
+      const height = Math.max(0, Math.min(rect.bottom, window.innerHeight) - top);
+      const layer = document.createElement("div");
+      layer.setAttribute("data-burn-ui", "");
+      Object.assign(layer.style, {
+        position: "fixed",
+        inset: "0",
+        overflow: "hidden",
+        pointerEvents: "none",
+        zIndex: "2147483646",
+      });
+      const frame = document.createElement("div");
+      Object.assign(frame.style, {
+        position: "absolute",
+        left: `${left}px`,
+        top: `${top}px`,
+        width: `${width}px`,
+        height: `${height}px`,
+        borderRadius: elementStyle.borderRadius,
+        overflow: "hidden",
+      });
+      const glow = document.createElement("div");
+      Object.assign(glow.style, {
+        position: "absolute",
+        inset: "0",
+        background: [
+          "radial-gradient(ellipse 25% 16px at 23% 5px, #fff4bd99, transparent)",
+          "radial-gradient(ellipse 24% 19px at 74% 7px, #ffb44caa, transparent)",
+          "linear-gradient(to bottom, transparent, #ffdc89 5px, #ff751e 11px, #882d12d9 24px, #24110dd9 52px)",
+        ].join(", "),
+      });
+      frame.appendChild(glow);
+      layer.appendChild(frame);
+      document.documentElement.appendChild(layer);
+
+      const sweepEnd = 0.82;
+      const edgeOverrun = 12;
+      const sweepTop = `translateY(-${edgeOverrun}px)`;
+      glow.animate([
+        {transform: "translateY(100%)", opacity: 0.65},
+        {opacity: 1, offset: 0.22},
+        {opacity: 0.78, offset: 0.43},
+        {opacity: 0.98, offset: 0.62},
+        {transform: sweepTop, opacity: 0.85, offset: sweepEnd},
+        {transform: sweepTop, opacity: 0},
+      ], {duration, fill: "forwards"});
+
+      const fade = element.animate([
+        {opacity: elementStyle.opacity},
+        {opacity: elementStyle.opacity, offset: 0.3},
+        {opacity: 0},
+      ], {duration, fill: "forwards"});
+
+      const emberCount = Math.max(5, Math.min(14, Math.round(width / 28)));
+      for (let index = 0; index < emberCount; index++){
+        const progress = 0.04 + (index / emberCount) * 0.58;
+        const delay = duration * progress;
+        const size = 2 + Math.random() * 3;
+        const drift = (Math.random() - 0.5) * 40;
+        const rise = 20 + Math.random() * 34;
+        const ember = document.createElement("span");
+        Object.assign(ember.style, {
+          position: "absolute",
+          top: `${top + height + 5 - (height + edgeOverrun) * (progress / sweepEnd)}px`,
+          left: `${left + width * (0.08 + Math.random() * 0.84)}px`,
+          width: `${size}px`,
+          height: `${size}px`,
+          borderRadius: "50%",
+          background: index % 3 === 0 ? "#fff0ae" : "#ffad48",
+          boxShadow: `0 0 ${size * 2}px 1px #ff6500`,
+        });
+        layer.appendChild(ember);
+        ember.animate([
+          {transform: "translate(0, 0) scale(0.6)", opacity: 0},
+          {opacity: 1, offset: 0.14},
+          {transform: `translate(${drift}px, -${rise}px) scale(0.3)`, opacity: 0},
+        ], {duration: duration - delay, delay, easing: "ease-out", fill: "both"});
+      }
+      window.setTimeout(() =>{
+        layer.remove();
+        if (!selectors.includes(selector)){
+          selectors.push(selector);
+          applyHidden();
+          void browser.storage.local.set({[storageKey]: selectors});
+        }
+        fade.cancel();
+        if (element.contains(hovered)){
+          hovered = null;
+        }
+        burning.delete(element);
+        placeBox();
+      }, duration);
     }
 
     document.addEventListener("mousemove", (event) => {
-      if (active){
+      if (active) {
         hovered = isValid(event.target) ? event.target : null;
         placeBox();
       }
     }, true);
     document.addEventListener("click", (event) => {
-      if (active && isValid(event.target)){
+      if (active && isValid(event.target)) {
         event.preventDefault();
         event.stopImmediatePropagation();
-        void removeElement(event.target);
+        void burn(event.target);
       }
     }, true);
     window.addEventListener("scroll", placeBox, true);
     window.addEventListener("resize", placeBox);
     browser.runtime.onMessage.addListener((message, _sender, sendResponse) => {
-      if (message?.type === "toggle"){
+      if (message?.type === "toggle") {
         active = !active;
-        if (active){
+        if (active) {
           document.documentElement.appendChild(cursorStyle);
           hint.style.display = "block";
-        }else{
+        } else {
           cursorStyle.remove();
           hint.style.display = "none";
           hovered = null;
           placeBox();
         }
-        sendResponse({active});
+        sendResponse({ active });
       }
     });
   },
