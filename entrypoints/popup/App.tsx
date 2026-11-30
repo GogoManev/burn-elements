@@ -46,7 +46,7 @@ function App(){
       if (updated){
         setActive(nextActive);
       }else{
-        setNotice('Burning mode is unavailable on this page.');
+        setNotice('Burning mode cannot be activated on this page.');
       }
     }catch{
       setNotice('Could not update burning mode.');
@@ -75,7 +75,7 @@ function App(){
         <section className="option">
           <div>
             <h2 id="burnModeLabel">Burning mode</h2>
-            <p id="burnModeDescription">Select elements to burn on this tab.</p>
+            <p id="burnModeDescription">Select elements to burn.</p>
           </div>
           <button
             className="modeSwitch"
@@ -90,8 +90,8 @@ function App(){
         </section>
         <section className="option">
           <div>
-            <h2>Saved removals</h2>
-            <p id="restoreDescription">Clear removals across all sites.</p>
+            <h2>Fire extinguisher</h2>
+            <p id="restoreDescription">Return all removals.</p>
           </div>
           <button
             className="restoreButton"

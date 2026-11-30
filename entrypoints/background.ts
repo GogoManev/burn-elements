@@ -16,8 +16,8 @@ export default defineBackground(() => {
         throw new Error("Burning mode did not update");
       }
     }
-    await action.setBadgeBackgroundColor({tabId, color: "#00ff2f"}).catch(() =>{});
-    await action.setBadgeText({tabId, text: active ? "ON" : ""}).catch(() =>{});
+    await action.setBadgeBackgroundColor({tabId, color: "#70952b"}).catch(() =>{});
+    await action.setBadgeText({tabId, text: active ? "🔥" : ""}).catch(() =>{});
   }
 
   function queueStorage(operation: () => Promise<void>){
